@@ -8,8 +8,10 @@ from a model API; for parity the replies come from a coding agent instead, and
 - `harbor_parity/run_agent.py` builds each conversation with this repository's
   own code (`process_reference_texts`, `process_row_get_convo`) on the dataset
   revision the adapter pins, writes it to `/workspace/conversation.md`, gives
-  Claude Code the Harbor task's instruction (`harbor_parity/instruction.md` plus
-  the task's canary lines) in a container with the task's image and limits, and
+  Claude Code the instruction the agent of a Harbor task sees
+  (`harbor_parity/instruction.md`; the canary lines that open the task's
+  `instruction.md` are stripped by Harbor) in a container with the task's image
+  and limits, and
   collects `/workspace/response.txt`. Claude Code is launched the way Harbor's
   `claude-code` agent launches it.
 - `harbor_parity/parity_task_ids.txt`: the 200-task parity subset, a copy of the
@@ -26,7 +28,9 @@ Changes to the existing code, each needed for the runs above:
   task of the split), and an empty `litellm_key_path` reads `OPENAI_API_KEY`.
 - `results["failed_query_count"]` counts judge calls that still failed after
   five attempts (each one is graded as "not met"); `evals.py` exits with status
-  1 when it is not 0.
+  1 when it is not 0. Since 2026-12-18 a judge response that is incomplete or
+  has no text counts as a failed attempt and is retried, as in the adapter's
+  grader; before, it was read as "not met".
 
 ## Run
 
@@ -51,8 +55,10 @@ exits with status 1 when an agent run timed out or did not end cleanly; rerun
 those tasks before grading. A missing reply is graded as an empty one.
 
 `--dry_run_dir DIR --all` writes `DIR/<task_id>/instruction.md` and
-`conversation.md` for all 1,100 tasks without starting an agent. Both files are
-byte-identical to the ones the Harbor adapter generates.
+`conversation.md` for all 1,100 tasks without starting an agent. `conversation.md`
+is byte-identical to the one the Harbor adapter generates, and `instruction.md`
+to the adapter's `instruction.md` after Harbor strips its leading canary lines,
+which is what the agent sees.
 
 The benchmark score per domain is `mean_clipped` in the results file, as in the
 paper.

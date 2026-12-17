@@ -124,6 +124,13 @@ async def async_query(client, sem, model_name, prompt: Union[str, Dict[str, Any]
                     ),
                     timeout=timeout_seconds
                 )
+            # A response that is incomplete or has no text holds no verdict; reading it as
+            # "not met" raises the score when the criterion is negative. Retry it instead, and
+            # count it as a failed query if every attempt ends that way (as the adapter does).
+            state = getattr(response, "status", None)
+            if state not in (None, "completed") or not (getattr(response, "output_text", None) or "").strip():
+                response = None
+                raise RuntimeError(f"judge response without a verdict (status {state!r})")
             break
         
         except Exception as e:

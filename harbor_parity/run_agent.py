@@ -35,7 +35,7 @@ from util import process_reference_texts, process_row_get_convo  # noqa: E402
 REVISION = "01947c6ef913df518e6e52626a7b29f132b12d4f"
 DOMAINS = ("finance", "legal")
 HERE = Path(__file__).resolve().parent
-# A copy of the adapter's task-template/instruction.md; the adapter appends the canaries.
+# A copy of the adapter's task-template/instruction.md.
 INSTRUCTION = (HERE / "instruction.md").read_text()
 
 # The Harbor task image (task-template/environment/Dockerfile) plus Claude Code,
@@ -83,16 +83,15 @@ def render_conversation(convo):
 def build_tasks(wanted=None):
     tasks = []
     for domain in DOMAINS:
-        hard = load_dataset("ScaleAI/PRBench", split=f"{domain}_hard", revision=REVISION).to_pandas()
-        hard_canaries = dict(zip(hard["task"], hard["canary"]))
         df = load_dataset("ScaleAI/PRBench", split=domain, revision=REVISION).to_pandas()
         df = df.apply(process_reference_texts, axis=1)
         for _, row in df.iterrows():
             task_id = f"{domain}-{row['task']}"
             if wanted is not None and task_id not in wanted:
                 continue
-            canaries = [row["canary"]] + ([hard_canaries[row["task"]]] if row["task"] in hard_canaries else [])
-            instruction = INSTRUCTION + "\n" + "".join(f"<!-- canary: {c} -->\n" for c in canaries)
+            # The adapter writes the canaries first in instruction.md, and Harbor strips them
+            # before the agent sees the instruction, so the agent gets the template text only.
+            instruction = INSTRUCTION
             tasks.append(
                 {
                     "task_id": task_id,
